@@ -52,7 +52,10 @@ export function registerGraphqlTool(
       annotations: {
         title: 'Send a raw GraphQL document to services.onehome.com',
         readOnlyHint: true,
-        idempotentHint: false,
+        // A read has no side effect to repeat (the spec only weighs
+        // idempotentHint on writes); the fleet rule refuses a read marked
+        // non-idempotent.
+        idempotentHint: true,
         openWorldHint: true,
       },
       inputSchema: z.object({
