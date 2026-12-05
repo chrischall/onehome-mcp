@@ -75,7 +75,9 @@ describe('tryBuildDirectTransportFromEnv', () => {
 
 describe('DirectTransport.graphql', () => {
   it('POSTs to services.onehome.com/graphql with bearer auth', async () => {
-    const fetchImpl = vi.fn(async () => jsonResponse({ data: { user: { userId: 'u1' } } }));
+    const fetchImpl = vi.fn(async (_url: string | URL, _init?: RequestInit) =>
+      jsonResponse({ data: { user: { userId: 'u1' } } })
+    );
     const transport = new DirectTransport({
       token: FAKE_JWT,
       authMode: 'env_token',

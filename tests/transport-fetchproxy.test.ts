@@ -232,7 +232,10 @@ describe('FetchproxyTransport — capture error surface (post-server-retry)', ()
     await t.start();
     const err = await t
       .graphql({ operationName: 'X', query: 'query X { ok }' })
-      .catch((e: unknown) => e as Error);
+      .then(
+        () => new Error('expected graphql() to reject'),
+        (e: unknown) => e as Error
+      );
     expect(err.message).toContain('ContextMint Bridge');
     expect(err.message).not.toMatch(/fetchproxy browser extension|Transporter/);
   });
