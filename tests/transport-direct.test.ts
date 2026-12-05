@@ -1,15 +1,11 @@
+import { fakeJwt } from '@chrischall/mcp-utils/test';
 import { describe, it, expect, vi } from 'vitest';
 import {
   DirectTransport,
   tryBuildDirectTransportFromEnv,
 } from '../src/transport-direct.js';
 
-const FAKE_JWT_BODY = Buffer.from(JSON.stringify({ exp: 1900000000 }))
-  .toString('base64')
-  .replace(/=+$/, '')
-  .replace(/\+/g, '-')
-  .replace(/\//g, '_');
-const FAKE_JWT = `eyJhbGciOiJIUzI1NiJ9.${FAKE_JWT_BODY}.sig`;
+const FAKE_JWT = fakeJwt({ exp: 1900000000 });
 
 function jsonResponse(
   body: unknown,

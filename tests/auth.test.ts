@@ -1,3 +1,4 @@
+import { fakeJwt } from '@chrischall/mcp-utils/test';
 import { describe, it, expect, vi } from 'vitest';
 import { McpToolError } from '@chrischall/mcp-utils';
 import {
@@ -22,19 +23,9 @@ function jsonResponse(
   });
 }
 
-function makeJwt(payload: Record<string, unknown>): string {
-  const enc = (o: unknown): string =>
-    Buffer.from(JSON.stringify(o))
-      .toString('base64')
-      .replace(/=+$/, '')
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_');
-  return `${enc({ alg: 'HS256', typ: 'JWT' })}.${enc(payload)}.signature`;
-}
-
 describe('decodeJwtExpiresAtMs', () => {
   it('decodes a JWT exp claim into a unix-ms timestamp', () => {
-    const token = makeJwt({ sub: 'u1', exp: 1900000000 });
+    const token = fakeJwt({ sub: 'u1', exp: 1900000000 });
     expect(decodeJwtExpiresAtMs(token)).toBe(1900000000 * 1000);
   });
 
@@ -44,14 +35,14 @@ describe('decodeJwtExpiresAtMs', () => {
   });
 
   it('returns null when exp is absent or non-numeric', () => {
-    expect(decodeJwtExpiresAtMs(makeJwt({ sub: 'u1' }))).toBeNull();
-    expect(decodeJwtExpiresAtMs(makeJwt({ exp: 'soon' }))).toBeNull();
+    expect(decodeJwtExpiresAtMs(fakeJwt({ sub: 'u1' }))).toBeNull();
+    expect(decodeJwtExpiresAtMs(fakeJwt({ exp: 'soon' }))).toBeNull();
   });
 });
 
 describe('isJwtShape', () => {
   it('accepts a 3-segment token', () => {
-    expect(isJwtShape(makeJwt({ sub: 'u1' }))).toBe(true);
+    expect(isJwtShape(fakeJwt({ sub: 'u1' }))).toBe(true);
     expect(isJwtShape('a.b.c')).toBe(true);
   });
 
@@ -109,7 +100,7 @@ describe('parseAuthInput', () => {
   });
 
   it('treats a 3-segment JWT as env_token (used directly)', () => {
-    const jwt = makeJwt({ sub: 'u1', exp: 1900000000 });
+    const jwt = fakeJwt({ sub: 'u1', exp: 1900000000 });
     expect(parseAuthInput(jwt)).toEqual({ token: jwt, source: 'env_token' });
   });
 

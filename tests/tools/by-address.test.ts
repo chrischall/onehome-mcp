@@ -1,10 +1,11 @@
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 import { describe, it, expect, afterEach } from 'vitest';
 import { OneHomeClient } from '../../src/client.js';
 import {
   registerByAddressTools,
   buildAddressQuery,
 } from '../../src/tools/by-address.js';
-import { FakeTransport, ok, createTestHarness } from '../helpers.js';
+import { FakeTransport, ok } from '../helpers.js';
 
 let harness: Awaited<ReturnType<typeof createTestHarness>> | undefined;
 afterEach(async () => {

@@ -1,9 +1,10 @@
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 import { describe, it, expect } from 'vitest';
 import { buildSummary, registerCompareTools } from '../../src/tools/compare.js';
 import type { FormattedListing } from '../../src/format.js';
 import { OneHomeRequestTimeoutError } from '../../src/request-deadline.js';
 import { buildPortalUrlHyperlink } from '../../src/format.js';
-import { ok, makeClient, createTestHarness, FakeTransport } from '../helpers.js';
+import { ok, makeClient, FakeTransport } from '../helpers.js';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 
 const A: FormattedListing = {

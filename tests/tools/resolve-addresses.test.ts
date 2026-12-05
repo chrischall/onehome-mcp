@@ -1,9 +1,10 @@
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 import { describe, it, expect, afterEach } from 'vitest';
 import { FetchproxyTimeoutError } from '@chrischall/mcp-utils/fetchproxy';
 import { OneHomeClient } from '../../src/client.js';
 import { registerResolveAddressesTools } from '../../src/tools/resolve-addresses.js';
 import { registerByAddressTools } from '../../src/tools/by-address.js';
-import { FakeTransport, ok, createTestHarness } from '../helpers.js';
+import { FakeTransport, ok } from '../helpers.js';
 
 let harness: Awaited<ReturnType<typeof createTestHarness>> | undefined;
 afterEach(async () => {

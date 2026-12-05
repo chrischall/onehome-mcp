@@ -1,7 +1,8 @@
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 import { describe, it, expect, afterEach } from 'vitest';
 import { OneHomeClient } from '../../src/client.js';
 import { registerSearchTools } from '../../src/tools/search.js';
-import { FakeTransport, ok, createTestHarness } from '../helpers.js';
+import { FakeTransport, ok } from '../helpers.js';
 import type { RawListingDetail } from '../../src/format.js';
 
 function sampleListing(id: string, price: number): RawListingDetail {

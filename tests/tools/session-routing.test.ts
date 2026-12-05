@@ -1,3 +1,4 @@
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 import { describe, it, expect, afterEach } from 'vitest';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { OneHomeClient } from '../../src/client.js';
@@ -9,7 +10,7 @@ import { registerSavedTools } from '../../src/tools/saved.js';
 import { registerSavedWithListingsTools } from '../../src/tools/saved-with-listings.js';
 import { registerSearchTools } from '../../src/tools/search.js';
 import { registerByAddressTools } from '../../src/tools/by-address.js';
-import { FakeTransport, ok, createTestHarness } from '../helpers.js';
+import { FakeTransport, ok } from '../helpers.js';
 import type { BridgeStatus } from '../../src/transport.js';
 
 /**
