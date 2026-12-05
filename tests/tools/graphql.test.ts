@@ -1,7 +1,8 @@
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 import { describe, it, expect, afterEach } from 'vitest';
 import { OneHomeClient } from '../../src/client.js';
 import { registerGraphqlTool } from '../../src/tools/graphql.js';
-import { FakeTransport, createTestHarness } from '../helpers.js';
+import { FakeTransport } from '../helpers.js';
 
 let harness: Awaited<ReturnType<typeof createTestHarness>> | undefined;
 afterEach(async () => {

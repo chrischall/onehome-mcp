@@ -1,7 +1,8 @@
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 import { describe, it, expect, afterEach } from 'vitest';
 import { OneHomeClient } from '../../src/client.js';
 import { formatSavedSearch, registerSavedTools } from '../../src/tools/saved.js';
-import { FakeTransport, ok, createTestHarness } from '../helpers.js';
+import { FakeTransport, ok } from '../helpers.js';
 
 describe('formatSavedSearch', () => {
   it('flattens the upstream SavedSearch shape into snake_case keys', () => {

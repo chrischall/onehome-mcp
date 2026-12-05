@@ -9,7 +9,7 @@
  * guarantee to every other request.
  */
 
-import { withAmbientCancellation } from '@chrischall/mcp-utils';
+import { fetchBounded, RequestTimeoutError } from '@chrischall/mcp-utils';
 
 /**
  * Per-request deadline. Well under the MCP client's tool timeout so the
@@ -18,16 +18,18 @@ import { withAmbientCancellation } from '@chrischall/mcp-utils';
  */
 export const REQUEST_TIMEOUT_MS = 25_000;
 
-/** The request (fetch + body read) did not complete within its deadline. */
-export class OneHomeRequestTimeoutError extends Error {
-  readonly timeoutMs: number;
+/**
+ * The request (fetch + body read) did not complete within its deadline.
+ * A `RequestTimeoutError` (so `kind: 'timeout'`), keeping OneHome's own
+ * label and retry advice in the message.
+ */
+export class OneHomeRequestTimeoutError extends RequestTimeoutError {
   constructor(label: string, timeoutMs: number) {
-    super(
+    super(label, timeoutMs);
+    this.message =
       `${label} timed out after ${timeoutMs}ms — services.onehome.com did not ` +
-        `answer in time. This is usually a transient upstream stall; retry.`
-    );
+      `answer in time. This is usually a transient upstream stall; retry.`;
     this.name = 'OneHomeRequestTimeoutError';
-    this.timeoutMs = timeoutMs;
   }
 }
 
@@ -39,10 +41,10 @@ export interface DeadlineOptions {
 
 /**
  * `fetch` + `response.text()` under one deadline, combined with the
- * ambient MCP call cancellation. A timeout rejects with
- * `OneHomeRequestTimeoutError`; a caller cancellation rejects with the
- * signal's own reason. The abort is also raced explicitly so a fetch
- * implementation that ignores `signal` still cannot hang the caller.
+ * ambient MCP call cancellation — mcp-utils' `fetchBounded`, which races the
+ * abort too, so a fetch implementation that ignores `signal` still cannot
+ * hang the caller. A timeout rejects with `OneHomeRequestTimeoutError`; a
+ * caller cancellation rejects with the signal's own reason.
  */
 export async function fetchTextWithDeadline(
   fetchImpl: typeof fetch,
@@ -51,31 +53,16 @@ export async function fetchTextWithDeadline(
   opts: DeadlineOptions
 ): Promise<{ response: Response; text: string }> {
   const timeoutMs = opts.timeoutMs ?? REQUEST_TIMEOUT_MS;
-  const timeout = AbortSignal.timeout(timeoutMs);
-  const signal = withAmbientCancellation(timeout) ?? timeout;
-
-  let onAbort: (() => void) | undefined;
-  const aborted = new Promise<never>((_, reject) => {
-    onAbort = () => reject(signal.reason);
-    if (signal.aborted) onAbort();
-    else signal.addEventListener('abort', onAbort, { once: true });
-  });
-  // Swallow the late rejection if the request wins the race.
-  aborted.catch(() => {});
-
-  const roundTrip = (async () => {
-    const response = await fetchImpl(url, { ...init, signal });
-    const text = await response.text();
-    return { response, text };
-  })();
-  roundTrip.catch(() => {});
-
   try {
-    return await Promise.race([roundTrip, aborted]);
+    const { res, body } = await fetchBounded(url, init, {
+      timeoutMs,
+      read: 'text',
+      service: opts.label,
+      fetchImpl,
+    });
+    return { response: res, text: body };
   } catch (err) {
-    if (timeout.aborted) throw new OneHomeRequestTimeoutError(opts.label, timeoutMs);
+    if (err instanceof RequestTimeoutError) throw new OneHomeRequestTimeoutError(opts.label, timeoutMs);
     throw err;
-  } finally {
-    if (onAbort) signal.removeEventListener('abort', onAbort);
   }
 }

@@ -1,3 +1,4 @@
+import { fakeJwt } from '@chrischall/mcp-utils/test';
 import { describe, it, expect } from 'vitest';
 import { withCallSignal } from '@chrischall/mcp-utils';
 import {
@@ -12,10 +13,7 @@ import { FetchproxyTransport } from '../src/transport-fetchproxy.js';
 // ignored MCP cancellation, so a stalled services.onehome.com wedged the
 // tool until the client's multi-minute timeout.
 
-const FAKE_JWT_BODY = Buffer.from(JSON.stringify({ exp: 4102444800 }))
-  .toString('base64')
-  .replace(/=+$/, '');
-const FAKE_JWT = `eyJhbGciOiJIUzI1NiJ9.${FAKE_JWT_BODY}.sig`;
+const FAKE_JWT = fakeJwt({ exp: 4102444800 });
 
 /** A fetch that never settles on its own — only an abort ends it. */
 function hangingFetch(seen: { signal?: AbortSignal | null }): typeof fetch {

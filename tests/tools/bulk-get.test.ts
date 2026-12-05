@@ -1,8 +1,9 @@
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 import { describe, it, expect, afterEach } from 'vitest';
 import { BRIDGE_CONCURRENCY, FetchproxyTimeoutError } from '@chrischall/mcp-utils/fetchproxy';
 import { OneHomeClient } from '../../src/client.js';
 import { registerBulkGetTools } from '../../src/tools/bulk-get.js';
-import { FakeTransport, ok, createTestHarness } from '../helpers.js';
+import { FakeTransport, ok } from '../helpers.js';
 import type { RawListingDetail } from '../../src/format.js';
 import { OneHomeRequestTimeoutError } from '../../src/request-deadline.js';
 

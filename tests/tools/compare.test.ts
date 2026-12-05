@@ -1,13 +1,16 @@
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 import { describe, it, expect } from 'vitest';
 import { buildSummary, registerCompareTools } from '../../src/tools/compare.js';
 import type { FormattedListing } from '../../src/format.js';
 import { OneHomeRequestTimeoutError } from '../../src/request-deadline.js';
-import { ok, makeClient, createTestHarness, FakeTransport } from '../helpers.js';
+import { buildPortalUrlHyperlink } from '../../src/format.js';
+import { ok, makeClient, FakeTransport } from '../helpers.js';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 
 const A: FormattedListing = {
   listing_id: 'A',
   url: 'https://portal.onehome.com/en-US/properties/A',
+  portal_url_hyperlink: buildPortalUrlHyperlink('A'),
   address_full: '1 Lake Way, Lake Lure, NC, 28746',
   city: 'Lake Lure',
   state: 'NC',
@@ -27,6 +30,7 @@ const A: FormattedListing = {
 const B: FormattedListing = {
   listing_id: 'B',
   url: 'https://portal.onehome.com/en-US/properties/B',
+  portal_url_hyperlink: buildPortalUrlHyperlink('B'),
   address_full: '2 Lake Way, Lake Lure, NC, 28746',
   city: 'Lake Lure',
   state: 'NC',
@@ -71,7 +75,7 @@ describe('buildSummary', () => {
   });
 
   it('emits null for missing per-row fields', () => {
-    const summary = buildSummary([{ property: A }, { error: 'boom' }]);
+    const summary = buildSummary([{ property: A }, { error: 'boom' } as { property?: FormattedListing }]);
     expect(summary.find((r) => r.field === 'list_price')!.values).toEqual([
       600000,
       null,

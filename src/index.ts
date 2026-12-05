@@ -10,7 +10,8 @@
 //   2. `ONEHOME_MAGIC_LINK` (env): full portal URL with `?token=...`.
 //      We extract the token param and use it as the bearer.
 //   3. fetchproxy `captureRequestHeader`: stand up a WebSocket bridge
-//      on 127.0.0.1:37149 and wait for the user's signed-in
+//      on 127.0.0.1 (FETCHPROXY_DEFAULT_PORT unless ONEHOME_WS_PORT or
+//      FETCHPROXY_WS_PORT says otherwise) and wait for the user's signed-in
 //      portal.onehome.com Chrome tab to fire a GraphQL request —
 //      we snapshot its Authorization header.
 //
@@ -21,7 +22,8 @@
 // JSON API that accepts direct connections — once auth is sorted
 // there's no anti-bot challenge to dodge.
 
-import { runMcp, loadDotenvSafely } from '@chrischall/mcp-utils';
+import { runMcp, loadDotenvSafely, messageOf, readPortEnv } from '@chrischall/mcp-utils';
+import { FETCHPROXY_DEFAULT_PORT } from '@chrischall/mcp-utils/fetchproxy';
 import { OneHomeClient } from './client.js';
 import { tryBuildDirectTransportFromEnv } from './transport-direct.js';
 import { FetchproxyTransport, wsPortFromEnv } from './transport-fetchproxy.js';
@@ -56,9 +58,7 @@ try {
   // initial `tools/list` can still complete. The first tool call will
   // surface the same error.
   console.error(
-    `[onehome-mcp] startup bootstrap failed (continuing in degraded mode): ${
-      err instanceof Error ? err.message : String(err)
-    }`
+    `[onehome-mcp] startup bootstrap failed (continuing in degraded mode): ${messageOf(err)}`
   );
 }
 
@@ -66,7 +66,7 @@ const modeBanner = {
   env_token: 'auth: ONEHOME_TOKEN (direct bearer)',
   magic_link: 'auth: ONEHOME_MAGIC_LINK (direct bearer extracted from URL)',
   fetchproxy_capture: `auth: fetchproxy capture (waiting on a signed-in portal.onehome.com tab on port ${
-    port ?? 37149
+    port ?? readPortEnv('FETCHPROXY_WS_PORT') ?? FETCHPROXY_DEFAULT_PORT
   })`,
 }[mode];
 

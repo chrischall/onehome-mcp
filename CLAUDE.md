@@ -130,13 +130,22 @@ Each `tools/*.ts` file exports `registerXxxTools(server, client)` (or `(server)`
 ## Commands
 
 ```bash
-npm run build          # tsc --noEmit + esbuild bundle → dist/bundle.js
-npm test               # vitest, mocked transport, no network
+npm run build          # tsc --noEmit + mcp-utils-bundle → dist/bundle.js
+npm test               # typecheck (src + tests) + vitest, mocked transport, no network
 npm run test:watch
 npm run test:coverage  # v8 coverage, no thresholds
-npx tsc --noEmit       # typecheck only
+npm run typecheck      # tsc -p tsconfig.test.json: src AND tests
+npm run skills:check   # skills/onehome/SKILL.md generated sections are current
 node dist/bundle.js    # launch the MCP server over stdio
 ```
+
+`tsconfig.json` / `tsconfig.test.json` extend the `@chrischall/mcp-utils`
+presets and `vitest.config.ts` is its `defineFleetConfig`. The bundle step is
+`mcp-utils-bundle --no-zod-alias`: `src` imports `zod` (ESM) itself, so the
+alias would pack a second, CommonJS zod (+1 MB) beside it. Without it the
+output matches the old esbuild one-liner byte for byte. The `.mcpb` has no
+`.mcpbignore`: mcp-publish packs its allowlist (manifest, package.json,
+`dist/bundle.js`, LICENSE), which is everything the server reads.
 
 ## Environment
 
@@ -147,24 +156,25 @@ ONEHOME_TOKEN=eyJ...                          # raw bearer JWT (preferred)
 ONEHOME_MAGIC_LINK=https://portal.onehome.com/en-US/properties/map?token=eyJ...
 ```
 
-Or omit both and let the MCP capture the bearer from a signed-in `portal.onehome.com` tab via the ContextMint Bridge browser extension, installed separately from https://github.com/nullnet-app/contextmint-bridge/releases (Chrome: load the chrome zip unpacked; Safari is not available yet — it will ship inside the ContextMint app — so use Chrome for now).
+Or omit both and let the MCP capture the bearer from a signed-in `portal.onehome.com` tab via the ContextMint Bridge browser extension (Chrome Web Store, or the App Store for Safari; the release zip from https://github.com/nullnet-app/contextmint-bridge/releases loaded unpacked is the fallback).
 
 Optional:
 
 ```
-ONEHOME_WS_PORT=37149   # override the fetchproxy WebSocket port (capture mode only)
+ONEHOME_WS_PORT=38001   # override the fetchproxy WebSocket port (capture mode only);
+                        # unset → FETCHPROXY_WS_PORT, else 37149
 ```
 
 ## Conventions
 
 - All tools prefixed `onehome_*`.
 - Tool return shape: `minifiedResult(data)` from `src/mcp.ts` → `{ content: [{ type: 'text', text: JSON.stringify(data) }] }`. Don't hand-roll the wrapper. It is MINIFIED, not pretty-printed: indentation is roughly a fifth of a large response and nothing downstream reads it. Whitespace INSIDE a value is untouched — `JSON.stringify` drops only the indent and the runs after `:` and `,` — so a listing's multi-paragraph description comes back byte-identical.
-- **Context-group hints.** Every tool but `onehome_healthcheck` carries `_meta.mint` (`src/tools/hints.ts`, domain `home`); `tests/hints.test.ts` holds the intent table and the contract. The realty-core calculators take no `_meta`, so they register through `withToolMeta`.
+- **Context-group hints.** Every tool but `onehome_healthcheck` carries `_meta.mint` (`src/tools/hints.ts`, domain `home`); `tests/hints.test.ts` holds the intent table; the contract rules are mcp-utils' `expectMintHintContract`. The realty-core calculators take no `_meta`, so they register through `withToolMeta`.
 - **`view` is a PARTIAL rollout — four tools, not twenty.** `onehome_get_by_address`, `onehome_compare_properties`, `onehome_graphql` and `onehome_get_user` declare `view: viewArg()` and answer through `viewResponse(view, data)` (`src/view.ts`). Every other tool still calls `minifiedResult` directly and takes no `view` at all — `properties.ts`, `search.ts`, `bulk-get.ts`, `saved.ts`, `saved-with-listings.ts`, `schools.ts`, `resolve-addresses.ts`, `photos.ts`, and the pure-computation and status tools. That is scope, not oversight, and it is written down here so the list can be read rather than guessed at; extending it is a follow-up. The one exception is `onehome_get_saved_search_with_listings`, which takes a DIFFERENT `view: 'full' | 'brief'` — `full` (default) is its usual record, `brief` the one-line-per-listing answer the mcp-host context groups read (it is the home group's canonical `whats-new` read).
 - **Within that set, the rule is absolute: a tool that ADVERTISES `view` must honour it on EVERY exit.** Calling `minifiedResult` from such a handler makes the parameter a no-op — a schema promising a response shape the handler never delivers. `onehome_get_user` shipped that way with `view` honoured on neither of its two exits, and a tool with one wired branch and one unwired branch is the same bug wearing a disguise.
 - **Destructure `view` off the args before building any upstream request.** It is a response-shape argument and OneHome has never heard of it. `onehome_get_by_address` passes its whole input object down to the address-query builder, which is exactly the shape in which two sibling repos started sending `view=compact` to a live API.
 - **`stripMediaUrls` is only safe because it is SUBTRACTIVE** — it names what to remove, never what to keep, so a field nobody anticipated cannot be lost. Never apply it to a tool whose PRODUCT is the image: `onehome_get_property_photos` returns exactly those URLs, and stripping there does not shrink the response, it empties it. That tool takes no `view`.
-- Tool annotations: every tool sets `title`, `readOnlyHint`, `idempotentHint`, and `openWorldHint`; every read sets `readOnlyHint: true`. The two writes choose `destructiveHint` by the inverse test: `onehome_set_active_session` is `false` (calling it again with the previous id restores the prior state), `onehome_set_auth` is `true` (nothing unregisters the session it adds, and that session changes `~MLS` routing). `openWorldHint` is `false` only for the process-local tools — `onehome_calculate_mortgage`, `onehome_calculate_affordability`, `onehome_get_session_context`, `onehome_set_active_session` — and `true` for everything that reaches `services.onehome.com`. `tests/tool-annotations.test.ts` pins all of this off `tools/list`. `onehome_graphql` keeps `readOnlyHint: true` honest by refusing any document mcp-utils' `isReadOnlyGraphqlDocument` cannot prove read-only (a `mutation` / `subscription`, or an empty / malformed document); it still sets `idempotentHint: false` since it forwards arbitrary queries.
+- Tool annotations: every tool sets `title`, `readOnlyHint`, `idempotentHint`, and `openWorldHint`; every read sets `readOnlyHint: true`. The two writes choose `destructiveHint` by the inverse test: `onehome_set_active_session` is `false` (calling it again with the previous id restores the prior state), `onehome_set_auth` is `true` (nothing unregisters the session it adds, and that session changes `~MLS` routing). `openWorldHint` is `false` only for the process-local tools — `onehome_calculate_mortgage`, `onehome_calculate_affordability`, `onehome_get_session_context`, `onehome_set_active_session` — and `true` for everything that reaches `services.onehome.com`. `tests/tool-annotations.test.ts` pins all of this off `tools/list`. `onehome_graphql` keeps `readOnlyHint: true` honest by refusing any document mcp-utils' `isReadOnlyGraphqlDocument` cannot prove read-only (a `mutation` / `subscription`, or an empty / malformed document). Being a read, it sets `idempotentHint: true` like every other read (mcp-utils' `annotationProblems` refuses a read marked non-idempotent).
 - `OneHomeClient.graphql<T>(req)` unwraps `data` and throws on `errors`. For raw envelope access (`onehome_graphql`), use `OneHomeClient.graphqlRaw(req)`.
 - Path-only inputs in queries: tool authors hand `OneHomeClient.graphql` a `{operationName, query, variables}` request — never an inline URL. URLs are built once in the transports.
 - Tests must mock through `FakeTransport.on(operationName, handler)`. Direct fetch mocking is allowed only in `transport-direct.test.ts`.
@@ -190,31 +200,12 @@ ONEHOME_WS_PORT=37149   # override the fetchproxy WebSocket port (capture mode o
 - **LocalLogic is REST, not GraphQL.** The portal bundle wraps schools / walk-score queries in Apollo's `@rest` directive — that's a *client-side* Apollo construct. POSTing those documents to `/graphql` fails with `UnknownDirective 'rest'`. The actual URLs are `GET /api/locallogic/schools?lat=&lng=&locale=` and `GET /api/locallogic/scores?lat=&lng=&locale=`. Both are reached via `OneHomeClient.rest()` (a separate transport primitive alongside `graphql()`).
 - **The portal app sets `Authorization` via an Angular interceptor.** This is why a raw fetch from a `portal.onehome.com` tab through fetchproxy *doesn't* auto-attach the bearer — fetchproxy bypasses Angular's HttpClient. We work around this by capturing the header from the user's organic page activity (`captureRequestHeader`), not by re-routing every call.
 
-## Publishing constraints
+## Publishing and versioning
 
-The MCP Registry's [server.schema.json](https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json) caps `server.json`'s `description` at **100 characters**. Values over that fail `mcp-publisher publish` with HTTP 422 (`validation failed: expected length <= 100, location: body.description`). The other description fields (`manifest.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`) have no published length constraint and can stay longer.
-
-Sanity-check before committing a description change:
-
-```bash
-jq -r '.description | length' server.json
-```
-
-## Versioning
-
-Version appears in SEVEN places — all must match. `release-please-config.json` registers them as `extra-files` and bumps them in one PR per release:
-
-1. `package.json` → `"version"`
-2. `package-lock.json` → kept in sync by `npm install --package-lock-only`
-3. `src/index.ts` → `VERSION` const (annotated with `// x-release-please-version`) + startup banner
-4. `manifest.json` → `"version"`
-5. `server.json` → `"version"` and `packages[].version`
-6. `.claude-plugin/plugin.json` → `"version"`
-7. `.claude-plugin/marketplace.json` → `metadata.version` + `plugins[].version`
-
-### Important
-
-Do NOT manually bump versions or create tags unless the user explicitly asks. release-please owns versioning.
+The `server.json` description limit, the version-carrying files and
+"release-please owns versions" are fleet rules: see `docs/fleet-conventions.md`
+in [`chrischall/workflows`](https://github.com/chrischall/workflows).
+`tests/packaging.test.ts` checks them here.
 
 <!-- pr-workflow:v3 -->
 ## Pull requests & release notes
@@ -234,4 +225,3 @@ write-verification, transport archetypes, testing traps) live in
 - Don't paste cookies — OneHome doesn't have a useful cookie session. The bearer is the source of truth.
 - Don't register tools that can't be tested against `FakeTransport`. All tool logic should be behind `OneHomeClient.graphql` so tests can drive it without hitting the network.
 - Don't extend the canonical query set without inlining the fields you need — fragments by minified name in the bundle don't roundtrip when we send the document upstream. Use the existing `${FRAGMENT_*}` constants in `src/queries.ts` instead.
-- Don't bump versions speculatively. release-please owns that.

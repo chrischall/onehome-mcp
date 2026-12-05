@@ -1,3 +1,4 @@
+import { createTestHarness, fakeJwt } from '@chrischall/mcp-utils/test';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { FetchproxyServer, FetchproxyServerOpts } from '@chrischall/mcp-utils/fetchproxy';
 import { OneHomeClient } from '../src/client.js';
@@ -5,7 +6,6 @@ import { registerHealthcheckTools } from '../src/tools/healthcheck.js';
 import { registerSchoolsTools } from '../src/tools/schools.js';
 import { DirectTransport } from '../src/transport-direct.js';
 import { FetchproxyTransport } from '../src/transport-fetchproxy.js';
-import { createTestHarness } from './helpers.js';
 
 /**
  * A CloudFront WAF block is not a rejected token (chrischall/mcp-host#1015).
@@ -44,8 +44,7 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
 
-const FAKE_JWT_BODY = Buffer.from(JSON.stringify({ exp: 1900000000 })).toString('base64url');
-const FAKE_JWT = `eyJhbGciOiJIUzI1NiJ9.${FAKE_JWT_BODY}.sig`;
+const FAKE_JWT = fakeJwt({ exp: 1900000000 });
 
 interface Result {
   ok: boolean;

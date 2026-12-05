@@ -1,5 +1,6 @@
+import { createTestHarness } from '@chrischall/mcp-utils/test';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { FakeTransport, ok, createTestHarness } from '../helpers.js';
+import { FakeTransport, ok } from '../helpers.js';
 import { OneHomeClient } from '../../src/client.js';
 import { registerAuthTools } from '../../src/tools/auth.js';
 

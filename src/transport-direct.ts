@@ -18,7 +18,7 @@
  * scope the agent shared with this consumer).
  */
 
-import { detectEdgeBlock, EdgeBlockedError, readEnvVar } from '@chrischall/mcp-utils';
+import { detectEdgeBlock, EdgeBlockedError, messageOf, readEnvVar } from '@chrischall/mcp-utils';
 import {
   decodeJwtExpiresAtMs,
   exchangeEmailToken,
@@ -260,7 +260,7 @@ export class DirectTransport implements OneHomeTransport {
         this.recordFailure(err.message);
         throw err;
       }
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = messageOf(err);
       this.recordFailure(`network error: ${msg}`);
       throw new Error(`onehome-mcp direct fetch failed: ${msg}`);
     }
@@ -332,7 +332,7 @@ export class DirectTransport implements OneHomeTransport {
         this.recordFailure(err.message);
         throw err;
       }
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = messageOf(err);
       this.recordFailure(`rest network error: ${msg}`);
       throw new Error(`onehome-mcp REST fetch failed: ${msg}`);
     }

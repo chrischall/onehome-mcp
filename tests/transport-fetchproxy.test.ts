@@ -232,7 +232,10 @@ describe('FetchproxyTransport — capture error surface (post-server-retry)', ()
     await t.start();
     const err = await t
       .graphql({ operationName: 'X', query: 'query X { ok }' })
-      .catch((e: unknown) => e as Error);
+      .then(
+        () => new Error('expected graphql() to reject'),
+        (e: unknown) => e as Error
+      );
     expect(err.message).toContain('ContextMint Bridge');
     expect(err.message).not.toMatch(/fetchproxy browser extension|Transporter/);
   });
@@ -564,5 +567,18 @@ describe('wsPortFromEnv — ONEHOME_WS_PORT via mcp-utils readPortEnv (fleet-aud
       expect(wsPortFromEnv({ ONEHOME_WS_PORT: bad })).toBeUndefined();
     }
     expect(wsPortFromEnv({})).toBeUndefined();
+  });
+});
+
+describe('FetchproxyTransport — port default (mcp-utils 3.13 port fix)', () => {
+  it('passes no port when ONEHOME_WS_PORT is unset, so FETCHPROXY_WS_PORT and fetchproxy’s own default apply', () => {
+    newTransport({ version: '0.0.0-test' });
+    expect(constructorCalls).toHaveLength(1);
+    expect(constructorCalls[0]!.port).toBeUndefined();
+  });
+
+  it('passes an explicit ONEHOME_WS_PORT through', () => {
+    newTransport({ version: '0.0.0-test', port: 38001 });
+    expect(constructorCalls[0]!.port).toBe(38001);
   });
 });

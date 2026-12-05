@@ -42,6 +42,16 @@
       }
     }
   },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=22.0.0"
+    }
+  },
   "user_config": {
     "onehome_magic_link": {
       "type": "string",
@@ -60,7 +70,7 @@
     "onehome_ws_port": {
       "type": "string",
       "title": "fetchproxy port (advanced)",
-      "description": "Override the fetchproxy WebSocket port (default 37149). Only used when ONEHOME_TOKEN / ONEHOME_MAGIC_LINK are unset and the MCP boots in capture-from-tab mode.",
+      "description": "Override the fetchproxy WebSocket port (default: FETCHPROXY_WS_PORT, else 37149). Only used when ONEHOME_TOKEN / ONEHOME_MAGIC_LINK are unset and the MCP boots in capture-from-tab mode.",
       "required": false
     },
     "onehome_communities_file": {

@@ -7,12 +7,6 @@ import type {
 } from '../src/transport.js';
 import { OneHomeClient } from '../src/client.js';
 
-// The generic in-memory MCP harness now lives in @chrischall/mcp-utils/test
-// (byte-identical to the local one it replaced). Re-exported here so the
-// domain-specific FakeTransport stays alongside it and the test files keep
-// importing both from one module.
-export { createTestHarness, parseToolResult } from '@chrischall/mcp-utils/test';
-
 /**
  * In-memory transport stub for unit tests. Each test registers a
  * handler keyed off `operationName`; calls that don't have a handler

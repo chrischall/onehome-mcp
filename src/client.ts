@@ -37,6 +37,8 @@
  * `routeFor` for the implementation.
  */
 
+import { messageOf } from '@chrischall/mcp-utils';
+import { GraphqlResponseError } from '@chrischall/mcp-utils/graphql';
 import { parseAuthInput } from './auth.js';
 import { DirectTransport } from './transport-direct.js';
 import type {
@@ -48,10 +50,15 @@ import type {
   SessionContext,
 } from './transport.js';
 
-export class GraphQLResponseError extends Error {
-  readonly errors: NonNullable<GraphQLResponse['errors']>;
+/**
+ * OneHome answered with GraphQL `errors[]`. mcp-utils' `GraphqlResponseError`
+ * (so `codes`, `errors` and `status` read the fleet way, and
+ * `isGraphqlAuthError` / `graphqlErrorCode` apply), with OneHome's own message
+ * and the operation name.
+ */
+export class GraphQLResponseError extends GraphqlResponseError {
+  override readonly errors: NonNullable<GraphQLResponse['errors']>;
   readonly operationName: string;
-  readonly status: number;
   constructor(
     operationName: string,
     status: number,
@@ -64,11 +71,11 @@ export class GraphQLResponseError extends Error {
       .join('; ');
     super(
       `OneHome ${operationName} returned ${errors.length} GraphQL error(s) ` +
-        `(HTTP ${status}): ${summary}`
+        `(HTTP ${status}): ${summary}`,
+      { status, errors }
     );
     this.name = 'GraphQLResponseError';
     this.operationName = operationName;
-    this.status = status;
     this.errors = errors;
   }
 }
@@ -203,9 +210,7 @@ export class OneHomeClient {
         await transport.close();
       } catch (err) {
         console.error(
-          `[onehome-mcp] warning: transport close failed: ${
-            err instanceof Error ? err.message : String(err)
-          }`
+          `[onehome-mcp] warning: transport close failed: ${messageOf(err)}`
         );
       }
     }
