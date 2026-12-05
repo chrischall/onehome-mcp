@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { OneHomeClient } from '../client.js';
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { UNTRUSTED_CONTENT_RULE, untrustedEnvelope } from '@chrischall/mcp-utils';
+import { briefDate, briefLine, briefResult } from '@chrischall/mcp-utils';
 import { minifiedResult } from '../mcp.js';
 import {
   buildGetSavedListings,
@@ -20,7 +20,6 @@ import {
   type RawSavedSearch,
 } from './saved.js';
 
-const BRIEF_MAX = 120;
 const USD = new Intl.NumberFormat('en-US');
 
 /** `NewListing` → `new listing`, `PriceDecrease` → `price decrease`. */
@@ -28,37 +27,24 @@ function humanChange(type: string): string {
   return type.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 }
 
-/** The shortest a title is cut to before the status gives way too. */
-const TITLE_FLOOR = 24;
-
-const cut = (s: string, n: number): string =>
-  s.length > n ? `${s.slice(0, Math.max(n - 1, 0))}…` : s;
-
 /**
  * One listing as one line for the context-groups `brief` view:
- * `<address · price> — <ISO date of the last major change | no date> —
- * <status, change>`, cut to ≤ 120 chars as a WHOLE, title first: the title
- * shortens until the line fits, and if the status alone would still overflow
- * once the title is at its floor, the status is cut too. A title starting with
- * `-- ` or `\` is escaped with one leading `\` so it never reads as a note
- * (the gateway strips one backslash from every item line).
+ * `<address · price> — <date of the last major change | no date> —
+ * <status, change>` — mcp-utils' `briefLine` (at most 120 chars, cut as a
+ * whole, title first, note-like titles escaped) over this server's slots. The
+ * date is the change's calendar date in the user's zone (`briefDate`).
  */
-export function briefLine(l: FormattedListing): string {
-  const at = l.major_change?.at;
-  const date = at && /^\d{4}-\d{2}-\d{2}/.test(at) ? at.slice(0, 10) : 'no date';
+export function listingBriefLine(l: FormattedListing): string {
   const status =
     [l.status, l.major_change ? humanChange(l.major_change.type) : undefined]
       .filter(Boolean)
       .join(', ') || 'unknown';
   const price = typeof l.list_price === 'number' ? ` · $${USD.format(l.list_price)}` : '';
-  const raw = `${l.address_full ?? l.listing_id}${price}`;
-  const title = raw.startsWith('-- ') || raw.startsWith('\\') ? `\\${raw}` : raw;
-  const sep = ` — ${date} — `;
-  const room = BRIEF_MAX - sep.length;
-  if (title.length + status.length <= room) return `${title}${sep}${status}`;
-  const titleRoom = Math.max(room - status.length, Math.min(title.length, TITLE_FLOOR));
-  const shown = cut(title, titleRoom);
-  return `${shown}${sep}${cut(status, room - shown.length)}`;
+  return briefLine({
+    title: `${l.address_full ?? l.listing_id}${price}`,
+    date: briefDate(l.major_change?.at),
+    status,
+  });
 }
 
 /** Who writes the brief lines' text: the listing feed, not this MCP. */
@@ -71,11 +57,7 @@ const BRIEF_WHO_WROTE =
  * this page), inside the untrusted-data envelope as `data: string[]`, minified.
  */
 function briefResponse(listings: FormattedListing[], total: number): CallToolResult {
-  const lines = listings.map(briefLine);
-  if (lines.length === 0) lines.push('-- none');
-  else if (total > listings.length) lines.push(`-- ${listings.length} of ${total} shown`);
-  const payload = untrustedEnvelope(lines, { note: `${BRIEF_WHO_WROTE} ${UNTRUSTED_CONTENT_RULE}` });
-  return { content: [{ type: 'text', text: JSON.stringify(payload) }] };
+  return briefResult(listings.map(listingBriefLine), { whoWrote: BRIEF_WHO_WROTE, total });
 }
 
 /** The page's own `totalElements` when it reports one, else the saved search's id count. */

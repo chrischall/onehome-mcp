@@ -3,7 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import type { OneHomeClient } from '../client.js';
 import { minifiedResult } from '../mcp.js';
 import { GraphQLResponseError } from '../client.js';
-import { EdgeBlockedError } from '@chrischall/mcp-utils';
+import { EdgeBlockedError, messageOf } from '@chrischall/mcp-utils';
 import {
   buildGetOneHomeUser,
   buildGetSavedSearchBySearchId,
@@ -160,7 +160,7 @@ export function registerHealthcheckTools(
         } else {
           errorKind = 'other';
         }
-        errorMessage = err instanceof Error ? err.message : String(err);
+        errorMessage = messageOf(err);
       }
       const elapsed = Date.now() - start;
       const secondsUntilExpiry =

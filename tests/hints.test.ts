@@ -1,34 +1,29 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeAll, beforeEach } from 'vitest';
+import {
+  createTestHarness,
+  expectMintHintContract,
+  listRegisteredTools,
+  mintHintReport,
+  restoreEnvAfterEach,
+} from '@chrischall/mcp-utils/test';
 import { OneHomeClient } from '../src/client.js';
 import { TOOL_REGISTRARS } from '../src/tools/register-all.js';
-import { FakeTransport, ok, createTestHarness } from './helpers.js';
+import { FakeTransport, ok } from './helpers.js';
 import type { RawListingDetail } from '../src/format.js';
 
 /**
  * Context-group hints (`_meta.mint`, the mcp-host context-groups contract),
- * read off the served `tools/list` — what a host actually sees.
+ * read off the served `tools/list` — what a host actually sees. The contract
+ * rules come from the mcp-utils kit; this file keeps only this server's
+ * decisions: the intent table and the one canonical read.
  */
-type Listed = {
-  name: string;
-  annotations?: { readOnlyHint?: boolean };
-  inputSchema: { properties?: Record<string, { enum?: unknown[] }> };
-  _meta?: { mint?: Record<string, unknown> };
-};
+type Listed = Awaited<ReturnType<typeof listRegisteredTools>>[number];
 
-const DOMAINS = ['school', 'home', 'work', 'family', 'health', 'money', 'travel', 'food'];
-const INTENTS = ['whats-new', 'whats-due', 'whats-on', 'lookup', 'turn-on-off', 'send', 'change', 'other'];
-const KEYS = ['domain', 'intent', 'canonical', 'subject', 'when', 'aliases'];
-const CANONICAL_INTENTS = ['whats-new', 'whats-due', 'whats-on'];
-
-async function served(transport = new FakeTransport()): Promise<Listed[]> {
-  const client = new OneHomeClient({ transport });
-  const h = await createTestHarness(async (server) => {
-    for (const register of TOOL_REGISTRARS) await register(server, client);
-  });
-  const { tools } = await h.client.listTools();
-  await h.close();
-  return tools as Listed[];
-}
+let tools: Listed[] = [];
+beforeAll(async () => {
+  const client = new OneHomeClient({ transport: new FakeTransport() });
+  tools = await listRegisteredTools(TOOL_REGISTRARS.map((r) => (server) => r(server, client)));
+});
 
 /** The intent every tool declares — this table is the assertion. */
 const EXPECTED_INTENT: Record<string, string> = {
@@ -55,74 +50,35 @@ const EXPECTED_INTENT: Record<string, string> = {
 };
 
 describe('_meta.mint on tools/list', () => {
-  it('names every served tool except the healthcheck, so a new tool cannot skip the decision', async () => {
-    const names = (await served()).map((t) => t.name).filter((n) => !n.endsWith('_healthcheck'));
-    expect(names.sort()).toEqual(Object.keys(EXPECTED_INTENT).sort());
+  it('meets the host contract, every hint in the home domain', () => {
+    expectMintHintContract(tools, { prefix: 'onehome', domain: 'home' });
   });
 
-  it('every tool except the healthcheck carries domain home and its intent', async () => {
-    for (const t of await served()) {
-      if (t.name.endsWith('_healthcheck')) {
-        expect(t._meta?.mint, t.name).toBeUndefined();
-        continue;
-      }
-      const m = t._meta?.mint;
-      expect(m, t.name).toBeDefined();
-      expect(m!.domain, t.name).toBe('home');
-      expect(m!.intent, t.name).toBe(EXPECTED_INTENT[t.name]);
-    }
+  it('declares exactly the intent table, so a new tool cannot skip the decision', () => {
+    const { byIntent } = mintHintReport(tools, { prefix: 'onehome' });
+    const declared = Object.fromEntries(
+      Object.entries(byIntent).flatMap(([intent, names]) => names.map((n) => [n, intent]))
+    );
+    expect(declared).toEqual(EXPECTED_INTENT);
   });
 
-  it('every hint is shaped per the host contract', async () => {
-    for (const t of await served()) {
-      const m = t._meta?.mint;
-      if (!m) continue;
-      const props = t.inputSchema.properties ?? {};
-      expect(Object.keys(m).filter((k) => !KEYS.includes(k)), t.name).toEqual([]);
-      expect(DOMAINS, t.name).toContain(m.domain);
-      expect(INTENTS, t.name).toContain(m.intent);
-      if ('canonical' in m) {
-        expect(m.canonical, t.name).toBe(true);
-        expect(t.annotations?.readOnlyHint, t.name).toBe(true);
-        expect(CANONICAL_INTENTS, t.name).toContain(m.intent);
-      }
-      if ('subject' in m) expect(props, t.name).toHaveProperty(m.subject as string);
-      if ('when' in m) {
-        const when = m.when as Record<string, string>;
-        expect(Object.keys(when).sort(), t.name).toEqual(['end', 'start']);
-        expect(props, t.name).toHaveProperty(when.start!);
-        expect(props, t.name).toHaveProperty(when.end!);
-      }
-      if ('aliases' in m) {
-        const aliases = m.aliases as string[];
-        expect(aliases.length, t.name).toBeLessThanOrEqual(8);
-        for (const a of aliases) {
-          expect(a.length, t.name).toBeLessThanOrEqual(40);
-          expect(a, t.name).toBe(a.toLowerCase());
-        }
-      }
-    }
+  it('leaves the healthcheck unhinted, so it joins no group', () => {
+    expect(tools.find((t) => t.name === 'onehome_healthcheck')?._meta?.mint).toBeUndefined();
   });
 
-  it('marks at most one canonical read per intent: the saved search for whats-new', async () => {
-    const canonical = (await served())
-      .filter((t) => t._meta?.mint?.canonical === true)
-      .map((t) => [t.name, t._meta!.mint!.intent]);
-    expect(canonical).toEqual([['onehome_get_saved_search_with_listings', 'whats-new']]);
-    for (const intent of CANONICAL_INTENTS) {
-      expect(canonical.filter(([, i]) => i === intent).length).toBeLessThanOrEqual(1);
-    }
-  });
-
-  it('the canonical read declares no subject or range (saved searches are not listable at start; it takes no dates)', async () => {
-    const t = (await served()).find((x) => x.name === 'onehome_get_saved_search_with_listings')!;
+  it('marks one canonical read: the saved search, for whats-new, with no subject or range', () => {
+    expect(mintHintReport(tools, { prefix: 'onehome' }).canonical).toEqual([
+      'onehome_get_saved_search_with_listings',
+    ]);
+    const t = tools.find((x) => x.name === 'onehome_get_saved_search_with_listings')!;
     expect(t._meta?.mint).toEqual({
       domain: 'home',
       intent: 'whats-new',
       canonical: true,
       aliases: ['new listings', 'saved homes', 'house hunt', 'homes for sale', 'listings', 'real estate'],
     });
-    expect(t.inputSchema.properties?.view?.enum).toEqual(['full', 'brief']);
+    const props = t.inputSchema?.properties as Record<string, { enum?: unknown[] }> | undefined;
+    expect(props?.view?.enum).toEqual(['full', 'brief']);
   });
 });
 
@@ -150,6 +106,12 @@ function listing(id: string, opts: { street: string; status?: string; change?: {
 type Envelope = { untrusted_content: boolean; note: string; data: string[] };
 
 describe("the canonical read's brief view", () => {
+  // A brief line's date is the change's calendar date in the USER's zone
+  // (mcp-utils briefDate); pin it so the lines below do not depend on the host.
+  restoreEnvAfterEach(['MCP_USER_TZ']);
+  beforeEach(() => {
+    process.env.MCP_USER_TZ = 'UTC';
+  });
   let close: (() => Promise<void>) | undefined;
   afterEach(async () => {
     await close?.();
@@ -240,6 +202,14 @@ describe("the canonical read's brief view", () => {
     ]);
     expect(lines[0]).toBe('\\-- none — no date — Active');
     expect(lines[1]).toBe('\\\\x — no date — Active');
+  });
+
+  it("dates a zoned change in the user's zone, not UTC", async () => {
+    process.env.MCP_USER_TZ = 'America/New_York';
+    const [line] = await brief([
+      listing('E', { street: 'Elm', status: 'Active', change: { type: 'NewListing', at: '2026-11-01T02:00:00Z' } }),
+    ]);
+    expect(line).toBe('1 Elm Way, Testville, NC 28000 · $425,000 — 2026-10-31 — Active, new listing');
   });
 
   it('answers the single note line "-- none" when the saved search is empty', async () => {

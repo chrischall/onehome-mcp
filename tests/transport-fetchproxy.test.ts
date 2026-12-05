@@ -569,3 +569,16 @@ describe('wsPortFromEnv — ONEHOME_WS_PORT via mcp-utils readPortEnv (fleet-aud
     expect(wsPortFromEnv({})).toBeUndefined();
   });
 });
+
+describe('FetchproxyTransport — port default (mcp-utils 3.13 port fix)', () => {
+  it('passes no port when ONEHOME_WS_PORT is unset, so FETCHPROXY_WS_PORT and fetchproxy’s own default apply', () => {
+    newTransport({ version: '0.0.0-test' });
+    expect(constructorCalls).toHaveLength(1);
+    expect(constructorCalls[0]!.port).toBeUndefined();
+  });
+
+  it('passes an explicit ONEHOME_WS_PORT through', () => {
+    newTransport({ version: '0.0.0-test', port: 38001 });
+    expect(constructorCalls[0]!.port).toBe(38001);
+  });
+});

@@ -20,7 +20,7 @@
  * mode for no benefit.
  */
 
-import { detectEdgeBlock, EdgeBlockedError, readPortEnv, type EnvSource } from '@chrischall/mcp-utils';
+import { detectEdgeBlock, EdgeBlockedError, messageOf, readPortEnv, type EnvSource } from '@chrischall/mcp-utils';
 import {
   createFetchproxyTransport,
   FetchproxyServer,
@@ -52,7 +52,6 @@ import {
 // no import-path change.
 export { FetchproxyBridgeDownError } from '@chrischall/mcp-utils/fetchproxy';
 
-const DEFAULT_PORT = 37_149;
 const GRAPHQL_URL = 'https://services.onehome.com/graphql';
 const REST_BASE = 'https://services.onehome.com/api';
 const ORIGIN = 'https://portal.onehome.com';
@@ -64,15 +63,12 @@ const USER_AGENT =
  * The fetchproxy WebSocket port from `ONEHOME_WS_PORT`, validated by
  * mcp-utils' `readPortEnv` (fleet-audit#1081): an integer in 1..65535, with
  * blank / `undefined` / unsubstituted `${…}` placeholders treated as unset.
- * Anything else yields `undefined`, so the transport falls back to
- * `DEFAULT_PORT` (37149) instead of being handed `NaN` (the old
- * `Number(env)`). The port is always passed explicitly, so fetchproxy's own
- * `FETCHPROXY_WS_PORT` fallback never applies here.
+ * Anything else yields `undefined` instead of `NaN` (the old `Number(env)`).
+ * `undefined` is passed on as "no port", so `@fetchproxy/server`'s own
+ * `FETCHPROXY_WS_PORT ?? FETCHPROXY_DEFAULT_PORT` default applies.
  */
 export function wsPortFromEnv(env: EnvSource = process.env): number | undefined {
-  // 0 is outside readPortEnv's valid range, so it can only mean "no port".
-  const port = readPortEnv('ONEHOME_WS_PORT', 0, { env });
-  return port === 0 ? undefined : port;
+  return readPortEnv('ONEHOME_WS_PORT', undefined, { env });
 }
 
 /**
@@ -162,7 +158,9 @@ export class FetchproxyTransport implements OneHomeTransport {
     this.fetchImpl = opts.fetchImpl ?? globalThis.fetch;
     this.requestTimeoutMs = opts.requestTimeoutMs;
     this.inner = createFetchproxyTransport({
-      port: opts.port ?? DEFAULT_PORT,
+      // Unset → undefined: createFetchproxyTransport forwards no port, so
+      // FETCHPROXY_WS_PORT (and fetchproxy's default) still apply.
+      port: opts.port,
       serverName: 'onehome-mcp',
       version: opts.version,
       domains: ['onehome.com'],
@@ -325,7 +323,7 @@ export class FetchproxyTransport implements OneHomeTransport {
           this.recordFailure(err.message);
           throw err;
         }
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = messageOf(err);
         this.recordFailure(`network error: ${msg}`);
         throw new Error(`onehome-mcp direct fetch failed: ${msg}`);
       }
@@ -416,7 +414,7 @@ export class FetchproxyTransport implements OneHomeTransport {
           this.recordFailure(err.message);
           throw err;
         }
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = messageOf(err);
         this.recordFailure(`rest network error: ${msg}`);
         throw new Error(`onehome-mcp REST fetch failed: ${msg}`);
       }
@@ -502,7 +500,7 @@ export class FetchproxyTransport implements OneHomeTransport {
       ) {
         throw err;
       }
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = messageOf(err);
       throw new FetchproxyAuthCaptureError(msg);
     }
     // `Authorization: Bearer eyJ...` — drop the prefix if present, and trim.

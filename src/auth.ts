@@ -19,9 +19,8 @@
 
 import { withDeadline } from '@chrischall/mcp-utils/fetchproxy';
 import {
+  assertNotEdgeBlocked,
   decodeJwtClaim,
-  detectEdgeBlock,
-  EdgeBlockedError,
   McpToolError,
   truncateErrorMessage,
 } from '@chrischall/mcp-utils';
@@ -297,14 +296,10 @@ export async function exchangeEmailToken(
     // A CDN/WAF refusal page is not checkToken judging the email token, and
     // "ask your agent to resend the magic link" would not fix it
     // (chrischall/mcp-host#1015).
-    const edge = detectEdgeBlock({ body: text, status });
-    if (edge !== null) {
-      throw new EdgeBlockedError(status, edge.vendor, {
-        service: 'OneHome',
-        method: 'POST',
-        path: '/api/authentication/checkToken',
-      });
-    }
+    assertNotEdgeBlocked(
+      { body: text, status },
+      { service: 'OneHome', method: 'POST', path: '/api/authentication/checkToken' }
+    );
     throw new CheckTokenError(status, text);
   }
   let parsed: Record<string, unknown>;

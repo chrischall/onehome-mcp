@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { OneHomeClient, GraphQLResponseError } from '../src/client.js';
+import { GraphqlResponseError } from '@chrischall/mcp-utils/graphql';
 import { FakeTransport, ok } from './helpers.js';
 import type { BridgeStatus } from '../src/transport.js';
 
@@ -30,6 +31,28 @@ describe('OneHomeClient.graphql', () => {
         query: '{ user { userId } }',
       })
     ).rejects.toBeInstanceOf(GraphQLResponseError);
+  });
+
+  it("is mcp-utils' GraphqlResponseError, carrying the codes and OneHome's own message", async () => {
+    const transport = new FakeTransport();
+    transport.on('GetOneHomeUser', () => ({
+      data: null,
+      errors: [{ message: 'not allowed', extensions: { code: 'FORBIDDEN' } }],
+      status: 200,
+      url: 'https://services.onehome.com/graphql',
+    }));
+    const client = new OneHomeClient({ transport });
+    const err = await client
+      .graphql({ operationName: 'GetOneHomeUser', query: 'q' })
+      .then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(GraphqlResponseError);
+    expect(err).toBeInstanceOf(GraphQLResponseError);
+    const e = err as GraphQLResponseError;
+    expect(e.codes).toEqual(['FORBIDDEN']);
+    expect(e.operationName).toBe('GetOneHomeUser');
+    expect(e.status).toBe(200);
+    expect(e.name).toBe('GraphQLResponseError');
+    expect(e.message).toBe('OneHome GetOneHomeUser returned 1 GraphQL error(s) (HTTP 200): not allowed');
   });
 
   it('throws a plain Error on HTTP >= 400', async () => {
