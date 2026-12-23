@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.2.3](https://github.com/chrischall/onehome-mcp/compare/v1.2.2...v1.2.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#286](https://github.com/chrischall/onehome-mcp/issues/286)) ([7d415d0](https://github.com/chrischall/onehome-mcp/commit/7d415d0c31c7d570af277dcbc8291f8aba04174c))
+* **deps:** Bump the production-dependencies group with 3 updates ([#281](https://github.com/chrischall/onehome-mcp/issues/281)) ([2252e5b](https://github.com/chrischall/onehome-mcp/commit/2252e5b608b28c178f19fa76910683ede64f4a61))
+
+
+### Documentation
+
+* **readme:** say the ContextMint Bridge store listings aren't public yet ([#285](https://github.com/chrischall/onehome-mcp/issues/285)) ([593a2be](https://github.com/chrischall/onehome-mcp/commit/593a2bef52c1bb15f81a3b208ad3ece631cad238))
+* **skills:** regenerate the setup section(s) of SKILL.md ([#283](https://github.com/chrischall/onehome-mcp/issues/283)) ([a16063d](https://github.com/chrischall/onehome-mcp/commit/a16063d02a29a0ed657ac7a89d828be07486e38d))
+
 ## [1.2.2](https://github.com/chrischall/onehome-mcp/compare/v1.2.1...v1.2.2) (2026-12-15)
 
 
