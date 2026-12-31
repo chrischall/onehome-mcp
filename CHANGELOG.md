@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.4](https://github.com/chrischall/onehome-mcp/compare/v1.2.3...v1.2.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.2 and fetchproxy to 3.10.1 ([#289](https://github.com/chrischall/onehome-mcp/issues/289)) ([17fb85e](https://github.com/chrischall/onehome-mcp/commit/17fb85ed482786c6fc394f4979b1b61dfc1dbc80))
+* **deps:** Bump @chrischall/realty-core from 0.6.4 to 0.6.5 in the production-dependencies group ([#287](https://github.com/chrischall/onehome-mcp/issues/287)) ([f6f3003](https://github.com/chrischall/onehome-mcp/commit/f6f3003aeaeedccc7e6ecbf0f888173ac89acfe0))
+
 ## [1.2.3](https://github.com/chrischall/onehome-mcp/compare/v1.2.2...v1.2.3) (2026-12-23)
 
 
